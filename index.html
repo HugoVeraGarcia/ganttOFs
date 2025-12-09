@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gantt Producción</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .controls { margin-bottom: 10px; }
+    .gantt { border: 1px solid #ccc; overflow-x: auto; white-space: nowrap; }
+    .row { position: relative; border-bottom: 1px solid #ddd; height: 40px; }
+    .machine-label { position: absolute; left: 0; top: 0; bottom: 0;
+      width: 120px; background: #f9f9f9; border-right: 1px solid #ddd;
+      text-align: center; line-height: 40px; font-weight: bold; }
+    .timeline { margin-left: 120px; position: relative; height: 40px; }
+    .header-row { position: relative; height: 40px; border-bottom: 2px solid #aaa; background: #f0f0f0; }
+    .header-label { position: absolute; left: 0; top: 0; bottom: 0;
+      width: 120px; border-right: 1px solid #ddd; text-align: center; font-weight: bold; line-height: 40px; background: #eaeaea; }
+    .day-label { position: absolute; top: 0; left: 0; font-size: 12px; font-weight: bold; }
+    .hour-label { position: absolute; top: 18px; font-size: 10px; color: #333; }
+    .of { position: absolute; height: 14px; border-radius: 3px; font-size: 10px;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 2px; cursor: pointer; }
+    .tooltip {
+      position: absolute; background: #333; color: #fff; padding: 5px;
+      border-radius: 3px; font-size: 12px; pointer-events: none; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    Zoom: <input type="range" id="zoom" min="0.05" max="1" step="0.05" value="0.3">
+    <!-- <input type="file" id="fileInput" accept=".csv"> -->
+  </div>
+  <div class="gantt" id="gantt"></div>
+  <div class="tooltip" id="tooltip"></div>
+
+  <!-- PapaParse para leer CSV -->
+  <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script> -->
+
+
+<script>
+let data = [
+  // --- Extrusora 1 ---
+  { nroOrden:"OF-1001", inicio:"01/12/2025 06:00", fin:"01/12/2025 10:00", maquina:"Extrusora 1", cantidad:"1200" },
+  { nroOrden:"OF-1002", inicio:"01/12/2025 10:00", fin:"01/12/2025 14:30", maquina:"Extrusora 1", cantidad:"1500" },
+  { nroOrden:"OF-1003", inicio:"01/12/2025 15:00", fin:"01/12/2025 18:00", maquina:"Extrusora 1", cantidad:"900" },
+  { nroOrden:"OF-1004", inicio:"02/12/2025 06:00", fin:"02/12/2025 11:00", maquina:"Extrusora 1", cantidad:"1300" },
+  { nroOrden:"OF-1005", inicio:"02/12/2025 11:30", fin:"02/12/2025 15:30", maquina:"Extrusora 1", cantidad:"1400" },
+  { nroOrden:"OF-1006", inicio:"03/12/2025 06:00", fin:"03/12/2025 10:00", maquina:"Extrusora 1", cantidad:"1100" },
+  { nroOrden:"OF-1007", inicio:"03/12/2025 10:30", fin:"03/12/2025 14:00", maquina:"Extrusora 1", cantidad:"1600" },
+  { nroOrden:"OF-1008", inicio:"04/12/2025 07:00", fin:"04/12/2025 12:00", maquina:"Extrusora 1", cantidad:"1700" },
+  { nroOrden:"OF-1009", inicio:"04/12/2025 12:30", fin:"04/12/2025 17:00", maquina:"Extrusora 1", cantidad:"1250" },
+  { nroOrden:"OF-1010", inicio:"05/12/2025 06:30", fin:"05/12/2025 11:30", maquina:"Extrusora 1", cantidad:"1350" },
+
+  // --- Extrusora 2 ---
+  { nroOrden:"OF-2001", inicio:"01/12/2025 07:00", fin:"01/12/2025 12:00", maquina:"Extrusora 2", cantidad:"2000" },
+  { nroOrden:"OF-2002", inicio:"01/12/2025 13:00", fin:"01/12/2025 17:00", maquina:"Extrusora 2", cantidad:"1800" },
+  { nroOrden:"OF-2003", inicio:"02/12/2025 07:00", fin:"02/12/2025 10:30", maquina:"Extrusora 2", cantidad:"1500" },
+  { nroOrden:"OF-2004", inicio:"02/12/2025 11:00", fin:"02/12/2025 16:00", maquina:"Extrusora 2", cantidad:"2100" },
+  { nroOrden:"OF-2005", inicio:"03/12/2025 06:00", fin:"03/12/2025 09:30", maquina:"Extrusora 2", cantidad:"1400" },
+  { nroOrden:"OF-2006", inicio:"03/12/2025 10:00", fin:"03/12/2025 15:30", maquina:"Extrusora 2", cantidad:"2000" },
+  { nroOrden:"OF-2007", inicio:"04/12/2025 06:30", fin:"04/12/2025 11:00", maquina:"Extrusora 2", cantidad:"1750" },
+  { nroOrden:"OF-2008", inicio:"04/12/2025 11:30", fin:"04/12/2025 16:30", maquina:"Extrusora 2", cantidad:"1850" },
+  { nroOrden:"OF-2009", inicio:"05/12/2025 07:00", fin:"05/12/2025 12:00", maquina:"Extrusora 2", cantidad:"1900" },
+  { nroOrden:"OF-2010", inicio:"05/12/2025 12:30", fin:"05/12/2025 17:00", maquina:"Extrusora 2", cantidad:"1700" },
+
+  // --- Cortadora 1 ---
+  { nroOrden:"OF-3001", inicio:"01/12/2025 06:30", fin:"01/12/2025 11:00", maquina:"Cortadora 1", cantidad:"800" },
+  { nroOrden:"OF-3002", inicio:"01/12/2025 12:00", fin:"01/12/2025 16:00", maquina:"Cortadora 1", cantidad:"900" },
+  { nroOrden:"OF-3003", inicio:"02/12/2025 06:00", fin:"02/12/2025 10:00", maquina:"Cortadora 1", cantidad:"950" },
+  { nroOrden:"OF-3004", inicio:"02/12/2025 10:30", fin:"02/12/2025 14:30", maquina:"Cortadora 1", cantidad:"870" },
+  { nroOrden:"OF-3005", inicio:"03/12/2025 07:00", fin:"03/12/2025 11:00", maquina:"Cortadora 1", cantidad:"760" },
+  { nroOrden:"OF-3006", inicio:"03/12/2025 12:00", fin:"03/12/2025 17:00", maquina:"Cortadora 1", cantidad:"850" },
+  { nroOrden:"OF-3007", inicio:"04/12/2025 06:00", fin:"04/12/2025 09:30", maquina:"Cortadora 1", cantidad:"780" },
+  { nroOrden:"OF-3008", inicio:"04/12/2025 10:00", fin:"04/12/2025 14:00", maquina:"Cortadora 1", cantidad:"950" },
+  { nroOrden:"OF-3009", inicio:"05/12/2025 06:30", fin:"05/12/2025 11:00", maquina:"Cortadora 1", cantidad:"900" },
+  { nroOrden:"OF-3010", inicio:"05/12/2025 12:00", fin:"05/12/2025 16:00", maquina:"Cortadora 1", cantidad:"880" },
+
+  // --- Selladora 1 ---
+  { nroOrden:"OF-4001", inicio:"01/12/2025 08:00", fin:"01/12/2025 13:00", maquina:"Selladora 1", cantidad:"1000" },
+  { nroOrden:"OF-4002", inicio:"01/12/2025 14:00", fin:"01/12/2025 18:00", maquina:"Selladora 1", cantidad:"1100" },
+  { nroOrden:"OF-4003", inicio:"02/12/2025 07:00", fin:"02/12/2025 11:00", maquina:"Selladora 1", cantidad:"1050" },
+  { nroOrden:"OF-4004", inicio:"02/12/2025 12:00", fin:"02/12/2025 17:00", maquina:"Selladora 1", cantidad:"1150" },
+  { nroOrden:"OF-4005", inicio:"03/12/2025 06:30", fin:"03/12/2025 10:30", maquina:"Selladora 1", cantidad:"980" },
+  { nroOrden:"OF-4006", inicio:"03/12/2025 11:00", fin:"03/12/2025 15:30", maquina:"Selladora 1", cantidad:"1200" },
+  { nroOrden:"OF-4007", inicio:"04/12/2025 07:00", fin:"04/12/2025 10:30", maquina:"Selladora 1", cantidad:"1120" },
+  { nroOrden:"OF-4008", inicio:"04/12/2025 11:00", fin:"04/12/2025 16:00", maquina:"Selladora 1", cantidad:"1180" },
+  { nroOrden:"OF-4009", inicio:"05/12/2025 06:00", fin:"05/12/2025 10:30", maquina:"Selladora 1", cantidad:"990" },
+  { nroOrden:"OF-4010", inicio:"05/12/2025 11:00", fin:"05/12/2025 16:00", maquina:"Selladora 1", cantidad:"1130" }
+];
+
+
+let machines = [];
+
+const parseDate = str => {
+  const [d, m, y, h, min] = str.match(/\d+/g).map(Number);
+  return new Date(y, m-1, d, h, min);
+};
+
+let start, end;
+const zoomInput = document.getElementById("zoom");
+let pxPerMin = 0.1;
+
+function render() {
+  machines = [...new Set(data.map(d => d.maquina))];
+  start = new Date(Math.min(...data.map(d => parseDate(d.inicio))));
+  end   = new Date(Math.max(...data.map(d => parseDate(d.fin))));
+  
+  pxPerMin = Number(zoomInput.value);
+  const gantt = document.getElementById("gantt");
+  gantt.innerHTML = "";
+
+  const totalMins = (end - start) / 60000;
+  const totalHours = Math.ceil(totalMins / 60);
+  const tooltip = document.getElementById("tooltip");
+
+  // CABECERA
+  const header = document.createElement("div");
+  header.className = "header-row";
+  const headerLabel = document.createElement("div");
+  headerLabel.className = "header-label";
+  headerLabel.textContent = "Tiempo";
+  header.appendChild(headerLabel);
+
+  const timeline = document.createElement("div");
+  timeline.className = "timeline";
+  timeline.style.height = "40px";
+  timeline.style.width = (totalMins * pxPerMin) + "px";
+
+  let lastDay = "";
+  for (let h=0; h<totalHours; h++) {
+    const hourDate = new Date(start.getTime() + h*60*60000);
+    const dayText = hourDate.toLocaleDateString("es-ES");
+    const hour = hourDate.getHours();
+
+    if (dayText !== lastDay) {
+      const dayDiv = document.createElement("div");
+      dayDiv.className = "day-label";
+      dayDiv.style.left = (h*60*pxPerMin) + "px";
+      dayDiv.textContent = dayText;
+      timeline.appendChild(dayDiv);
+      lastDay = dayText;
+    }
+
+    if (hour === 6 || hour === 12 || hour === 18) {
+      const hourDiv = document.createElement("div");
+      hourDiv.className = "hour-label";
+      hourDiv.style.left = (h*60*pxPerMin) + "px";
+      hourDiv.textContent = hour.toString().padStart(2,"0");
+      timeline.appendChild(hourDiv);
+    }
+  }
+
+  header.appendChild(timeline);
+  gantt.appendChild(header);
+
+  // FILAS
+  machines.forEach(m => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const label = document.createElement("div");
+    label.className = "machine-label";
+    label.textContent = m;
+    row.appendChild(label);
+
+    const timeline = document.createElement("div");
+    timeline.className = "timeline";
+    timeline.style.width = (totalMins * pxPerMin) + "px";
+
+    let colorIdx = 0;
+    data.filter(d => d.maquina === m).forEach(d => {
+      const div = document.createElement("div");
+      div.className = "of";
+      div.style.background = colorIdx++ % 2 ? "#4caf50" : "#2196f3";
+
+      const ini = parseDate(d.inicio), fin = parseDate(d.fin);
+      const left = (ini - start)/60000 * pxPerMin;
+      const width = (fin - ini)/60000 * pxPerMin;
+      div.style.left = left + "px";
+      div.style.width = width + "px";
+      div.style.top = "12px";
+      div.textContent = d.nroOrden;
+
+      div.onmousemove = e => {
+        tooltip.style.display = "block";
+        tooltip.style.left = (e.pageX+10)+"px";
+        tooltip.style.top = (e.pageY+10)+"px";
+        tooltip.textContent = `${d.nroOrden} | ${d.inicio} - ${d.fin} | ${d.cantidad}u`;
+      };
+      div.onmouseleave = () => tooltip.style.display="none";
+      timeline.appendChild(div);
+    });
+
+    row.appendChild(timeline);
+    gantt.appendChild(row);
+  });
+}
+
+zoomInput.oninput = render;
+render();
+
+// LECTURA DE CSV
+document.getElementById("fileInput").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  Papa.parse(file, {
+    header: true,
+    delimiter: ";",
+    skipEmptyLines: true,
+    complete: function(results) {
+      data = results.data.map(r => ({
+        nroOrden: r["Nro.Orden"],
+        inicio: r["Fecha de inicio"],
+        fin: r["Fecha de fin"],
+        maquina: r["Maquina"],
+        cantidad: r["Cantidad"]
+      }));
+      render();
+    }
+  });
+});
+</script>
+</body>
+</html>
